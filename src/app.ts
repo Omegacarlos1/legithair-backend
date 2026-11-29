@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import cors from 'cors';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import type { Pool } from 'mysql2/promise';
@@ -29,11 +30,11 @@ import { createSupportRouter } from './support/router.js';
 import { createStaffRouter } from './staff/router.js';
 import { createMarketingRouter } from './marketing/router.js';
 import { ZodError } from 'zod';
-import { configureTrustProxy, corsGuard, securityHeaders } from './http/security.js';
+import { configureTrustProxy, securityHeaders } from './http/security.js';
 
-interface AppDependencies { pool: Pool; logger: Logger; readinessTimeoutMs: number; nodeEnv?: 'development' | 'test' | 'production'; trustProxyHops?: number; corsAllowedOrigins?: string[]; imageStorageRoot?: string; imageMaxBytes?: number; guestBasketTtlDays?: number; checkoutQuoteTtlSeconds?: number; orderPolicy?: OrderPolicy; paymentProvider?: PaymentProvider; refundProvider?: RefundProvider; transferProvider?: TransferProvider; earningsPolicy?: EarningsPolicy; fulfilmentPolicy?: FulfilmentPolicy; paystackWebhookSecret?: string; paystackCallbackUrl?: string; marketingUnsubscribeBaseUrl?: string }
+interface AppDependencies { pool: Pool; logger: Logger; readinessTimeoutMs: number; nodeEnv?: 'development' | 'test' | 'production'; trustProxyHops?: number; clientUrl?: string; imageStorageRoot?: string; imageMaxBytes?: number; guestBasketTtlDays?: number; checkoutQuoteTtlSeconds?: number; orderPolicy?: OrderPolicy; paymentProvider?: PaymentProvider; refundProvider?: RefundProvider; transferProvider?: TransferProvider; earningsPolicy?: EarningsPolicy; fulfilmentPolicy?: FulfilmentPolicy; paystackWebhookSecret?: string; paystackCallbackUrl?: string; marketingUnsubscribeBaseUrl?: string }
 
-export function createApp({ pool, logger, readinessTimeoutMs, nodeEnv = 'test', trustProxyHops = 0, corsAllowedOrigins = [], imageStorageRoot = 'storage/product-images', imageMaxBytes = 5 * 1024 * 1024, guestBasketTtlDays = 30, checkoutQuoteTtlSeconds = 900, orderPolicy = { codEnabled: false }, paymentProvider = new UnconfiguredPaymentProvider(), refundProvider = new UnconfiguredRefundProvider(), transferProvider = new UnconfiguredTransferProvider(), earningsPolicy = { payoutsEnabled: false }, fulfilmentPolicy = {}, paystackWebhookSecret, paystackCallbackUrl, marketingUnsubscribeBaseUrl }: AppDependencies): express.Express {
+export function createApp({ pool, logger, readinessTimeoutMs, nodeEnv = 'test', trustProxyHops = 0, clientUrl = '', imageStorageRoot = 'storage/product-images', imageMaxBytes = 5 * 1024 * 1024, guestBasketTtlDays = 30, checkoutQuoteTtlSeconds = 900, orderPolicy = { codEnabled: false }, paymentProvider = new UnconfiguredPaymentProvider(), refundProvider = new UnconfiguredRefundProvider(), transferProvider = new UnconfiguredTransferProvider(), earningsPolicy = { payoutsEnabled: false }, fulfilmentPolicy = {}, paystackWebhookSecret, paystackCallbackUrl, marketingUnsubscribeBaseUrl }: AppDependencies): express.Express {
   const app = express();
   app.disable('x-powered-by');
   configureTrustProxy(app, trustProxyHops);
@@ -44,7 +45,7 @@ export function createApp({ pool, logger, readinessTimeoutMs, nodeEnv = 'test', 
     res.setHeader('x-request-id', id);
     return id;
   } }));
-  app.use(corsGuard(corsAllowedOrigins));
+  app.use(cors({ origin: clientUrl || false }));
   app.use(express.json({ limit: '1mb', verify: (req, _res, buffer) => { (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer); } }));
   const healthy: RequestHandler = (req, res) => res.status(200).json({
     success: true, data: { status: 'ok' }, meta: { requestId: req.id }

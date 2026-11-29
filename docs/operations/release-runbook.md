@@ -19,7 +19,7 @@ Do not add a second Socket.IO application instance until a shared Socket.IO adap
 - Issue a trusted certificate for the exact API hostname and enable automated renewal. Test renewal and alert before expiry.
 - Proxy `Upgrade` and `Connection` headers for `/socket.io/`; enforce modern TLS; redirect port 80 to 443; set an upstream body limit no lower than the application's 1 MiB JSON and configured image limit.
 - Set `TRUST_PROXY_HOPS` to the exact controlled proxy count, normally `1` for one reverse proxy. Never copy this value without tracing the real path.
-- Set `CORS_ALLOWED_ORIGINS` to exact HTTPS frontend origins. Wildcards and paths are rejected.
+- Set `CLIENT_URL` to the exact HTTPS frontend origin. Wildcards and paths are rejected.
 - Confirm `/health` returns 200 without checking dependencies and `/ready` returns 200 only when MySQL responds.
 
 ## Release preparation
