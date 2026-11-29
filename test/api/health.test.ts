@@ -15,12 +15,12 @@ describe('health API', () => {
     assert.equal(response.headers['referrer-policy'], 'no-referrer');
   });
 
-  it('allows only configured browser origins and handles preflight', async () => {
-    const app = createApp({ pool: stubPool(async () => [[], []] as never), logger: pino({ level: 'silent' }), readinessTimeoutMs: 100, corsAllowedOrigins: ['https://shop.example.test'] });
+  it('advertises the configured frontend origin and handles preflight', async () => {
+    const app = createApp({ pool: stubPool(async () => [[], []] as never), logger: pino({ level: 'silent' }), readinessTimeoutMs: 100, clientUrl: 'https://shop.example.test' });
     const allowed = await request(app).options('/api/v1/products').set('origin', 'https://shop.example.test').expect(204);
     assert.equal(allowed.headers['access-control-allow-origin'], 'https://shop.example.test');
-    const denied = await request(app).get('/health').set('origin', 'https://evil.example.test').expect(403);
-    assert.equal(denied.body.error.code, 'ORIGIN_NOT_ALLOWED');
+    const other = await request(app).get('/health').set('origin', 'https://evil.example.test').expect(200);
+    assert.equal(other.headers['access-control-allow-origin'], 'https://shop.example.test');
   });
 
   it('normalizes malformed and oversized JSON without exposing internals', async () => {

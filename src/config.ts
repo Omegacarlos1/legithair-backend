@@ -13,8 +13,7 @@ const optionalNumber = (minimum: number, maximum: number): z.ZodType<number | un
   (value) => value === '' || value === undefined ? undefined : value,
   z.coerce.number().int().min(minimum).max(maximum).optional()
 );
-const corsOrigins = z.string().default('').transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))
-  .refine((origins) => origins.length <= 20 && origins.every(isExactHttpOrigin), 'CORS origins must be exact HTTP(S) origins');
+const clientUrl = z.string().default('').refine((value) => value === '' || isExactHttpOrigin(value), 'CLIENT_URL must be an exact HTTP(S) origin');
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -29,7 +28,7 @@ const schema = z.object({
   DATABASE_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(100).default(10),
   READINESS_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1500),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
-  CORS_ALLOWED_ORIGINS: corsOrigins,
+  CLIENT_URL: clientUrl,
   EMAIL_PROVIDER: z.enum(['fake', 'gmail']).default('fake'),
   EMAIL_FROM_NAME: z.string().trim().min(1).max(100).refine((value) => !/[\r\n]/.test(value)).default('Legit Hair'),
   GMAIL_USER: optionalEmail,
@@ -64,7 +63,7 @@ const schema = z.object({
   }
   if (config.NODE_ENV !== 'production') return;
   if (!config.DATABASE_PASSWORD) context.addIssue({ code: 'custom', path: ['DATABASE_PASSWORD'], message: 'A database password is required in production' });
-  if (!config.CORS_ALLOWED_ORIGINS.length) context.addIssue({ code: 'custom', path: ['CORS_ALLOWED_ORIGINS'], message: 'At least one frontend origin is required in production' });
+  if (!config.CLIENT_URL) context.addIssue({ code: 'custom', path: ['CLIENT_URL'], message: 'A frontend origin is required in production' });
   if (config.EMAIL_PROVIDER === 'fake') context.addIssue({ code: 'custom', path: ['EMAIL_PROVIDER'], message: 'The fake email provider is not allowed in production' });
   if (config.PAYSTACK_CALLBACK_URL && !config.PAYSTACK_CALLBACK_URL.startsWith('https://')) context.addIssue({ code: 'custom', path: ['PAYSTACK_CALLBACK_URL'], message: 'The production callback URL must use HTTPS' });
   if (config.MARKETING_UNSUBSCRIBE_BASE_URL && !config.MARKETING_UNSUBSCRIBE_BASE_URL.startsWith('https://')) context.addIssue({ code: 'custom', path: ['MARKETING_UNSUBSCRIBE_BASE_URL'], message: 'The production unsubscribe URL must use HTTPS' });
